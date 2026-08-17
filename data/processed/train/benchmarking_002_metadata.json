@@ -1,0 +1,21 @@
+{
+    "orig_size": [
+        2433,
+        2433
+    ],
+    "target_size": [
+        640,
+        640
+    ],
+    "new_size": [
+        640,
+        640
+    ],
+    "scale": 0.26304973284011507,
+    "pad": [
+        0,
+        0
+    ],
+    "apply_clahe": true,
+    "apply_denoise": true
+}

@@ -1,0 +1,23 @@
+{
+  "image_id": "user_collected_005",
+  "image_filename": "user_005.jpg",
+  "image_width": 809,
+  "image_height": 539,
+  "left_tooth_bbox": [
+    146.0,
+    179.0,
+    392.0,
+    371.0
+  ],
+  "right_tooth_bbox": [
+    426.0,
+    178.0,
+    651.0,
+    318.0
+  ],
+  "left_mask_filename": "user_005_tooth_left.png",
+  "right_mask_filename": "user_005_tooth_right.png",
+  "annotation_status": "MANUALLY_VERIFIED",
+  "annotator_method": "Manual Verification with SAM2/GrabCut Assistance and Valley Split (Class B)",
+  "verification_timestamp": "2026-08-11T17:38:29.462926Z"
+}

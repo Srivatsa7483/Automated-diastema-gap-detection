@@ -1,0 +1,27 @@
+{
+  "image_name": "user_004.jpg",
+  "box_left": [
+    164.53125,
+    181.05263157894737,
+    573.75,
+    517.8947368421052
+  ],
+  "box_right": [
+    556.875,
+    197.89473684210526,
+    945.0,
+    501.05263157894734
+  ],
+  "mask_left_file": "user_004_tooth_left.png",
+  "mask_right_file": "user_004_tooth_right.png",
+  "metadata": {
+    "source": "USER_COLLECTED",
+    "original_dimensions": [
+      1080,
+      720
+    ],
+    "diastema_mm": null,
+    "notes": "Pre-annotation proposal initialized from multi-model fusion split and GrabCut edge refinement."
+  },
+  "status": "Verified & Usable"
+}

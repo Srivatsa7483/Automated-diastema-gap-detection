@@ -1,0 +1,26 @@
+{
+  "image_name": "case_02_1mm.jpg",
+  "box_left": [
+    147.9,
+    99.75,
+    443.7,
+    565.25
+  ],
+  "box_right": [
+    542.3000000000001,
+    99.75,
+    838.1,
+    565.25
+  ],
+  "mask_left_file": "case_02_1mm_tooth_left.png",
+  "mask_right_file": "case_02_1mm_tooth_right.png",
+  "metadata": {
+    "ground_truth_gap_mm": 1.0,
+    "orig_size": [
+      986,
+      665
+    ],
+    "source": "SAM2 Prompt Assistant"
+  },
+  "status": "Verified & Usable"
+}

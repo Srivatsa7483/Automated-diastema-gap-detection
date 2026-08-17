@@ -1,0 +1,20 @@
+{
+    "image_id": "benchmarking_030",
+    "image_name": "anonymous-frontalView-1726825874701.jpg",
+    "box_left": [
+        183.15,
+        183.15,
+        573.87,
+        1037.85
+    ],
+    "box_right": [
+        647.13,
+        183.15,
+        1037.85,
+        1037.85
+    ],
+    "mask_left_file": "benchmarking_030_tooth_left.png",
+    "mask_right_file": "benchmarking_030_tooth_right.png",
+    "status": "pseudo_labelled",
+    "quality_status": "unverified"
+}

@@ -1,0 +1,5 @@
+image_id,intersection_px,union_px,agreement_ratio,disagreement_px,area_diff_px
+benchmarking_012,11824,15356,0.7700,3532,816
+benchmarking_013,11675,16760,0.6966,5085,1423
+benchmarking_014,9405,13458,0.6988,4053,623
+benchmarking_015,8187,10683,0.7664,2496,1310

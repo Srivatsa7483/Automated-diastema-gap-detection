@@ -1,0 +1,17 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyTorch and deep learning checkpoints (often >100MB and rejected by GitHub)
+*.pth
+*.pt
+models/checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Large dataset files
+*.parquet
+data/raw/alphadent/
