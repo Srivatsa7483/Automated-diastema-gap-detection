@@ -56,17 +56,105 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    .main-title { font-size: 2.2rem; font-weight: 800; color: #0f172a; margin-bottom: 0.1rem; }
-    .sub-title { font-size: 1.1rem; color: #64748b; margin-bottom: 1.5rem; }
-    .section-title { font-size: 1.4rem; font-weight: 700; color: #0284c7; margin-top: 1.5rem; margin-bottom: 0.8rem; }
-    .card { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1.5rem; border-radius: 8px; margin-bottom: 1rem; }
-    .metric-val { font-size: 1.8rem; font-weight: 700; color: #0284c7; }
-    .metric-lbl { font-size: 0.9rem; color: #64748b; font-weight: 600; }
-    .status-badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700; }
-    .badge-success { background-color: #dcfce7; color: #15803d; }
-    .badge-warning { background-color: #fef9c3; color: #a16207; }
-    .badge-error { background-color: #fee2e2; color: #b91c1c; }
-    .terminal-box { background-color: #0f172a; font-family: monospace; color: #38bdf8; padding: 10px; border-radius: 4px; font-size: 0.85rem; }
+    .block-container { padding-top: 1.6rem; padding-bottom: 2.5rem; }
+    .hero-banner {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.14) 0%, rgba(20, 184, 166, 0.10) 100%);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 14px;
+        padding: 1.35rem 1.6rem;
+        margin-bottom: 1.25rem;
+    }
+    .hero-badge {
+        display: inline-block;
+        padding: 0.22rem 0.7rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        background: rgba(14, 165, 233, 0.18);
+        color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        margin-bottom: 0.55rem;
+    }
+    .main-title {
+        font-size: 2.1rem;
+        font-weight: 800;
+        color: var(--text-color);
+        line-height: 1.2;
+        margin-bottom: 0.25rem;
+    }
+    .sub-title {
+        font-size: 1.02rem;
+        color: var(--text-color);
+        opacity: 0.78;
+        margin-bottom: 0;
+    }
+    .section-title {
+        font-size: 1.32rem;
+        font-weight: 700;
+        color: #38bdf8;
+        margin-top: 1.2rem;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.3rem;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .kpi-card {
+        background: var(--secondary-background-color);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-top: 3px solid #0ea5e9;
+        border-radius: 10px;
+        padding: 0.9rem 1rem;
+        margin-bottom: 0.8rem;
+    }
+    .kpi-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-color);
+        opacity: 0.68;
+    }
+    .kpi-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: #38bdf8;
+        margin-top: 0.15rem;
+    }
+    .kpi-sub {
+        font-size: 0.8rem;
+        color: var(--text-color);
+        opacity: 0.72;
+    }
+    .card {
+        background: var(--secondary-background-color);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        padding: 1.25rem;
+        border-radius: 12px;
+        margin-bottom: 1rem;
+    }
+    .card-header {
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.85rem;
+        text-align: center;
+        color: var(--text-color);
+    }
+    .card-row-label { font-weight: 600; color: var(--text-color); opacity: 0.88; padding: 5px 0; }
+    .metric-val { font-size: 1.75rem; font-weight: 800; color: #38bdf8; }
+    .metric-lbl { font-size: 0.9rem; color: var(--text-color); opacity: 0.75; font-weight: 600; }
+    .status-badge { display: inline-block; padding: 0.24rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; }
+    .badge-success { background-color: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35); }
+    .badge-warning { background-color: rgba(234, 179, 8, 0.18); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.35); }
+    .badge-error { background-color: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.35); }
+    .stTabs [data-baseweb="tab-list"] { gap: 0.4rem; }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px 8px 0 0;
+        padding: 0.5rem 0.95rem;
+        font-weight: 600;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -312,8 +400,13 @@ def run_all_measurements(fused_L, fused_R, box_L, box_R):
 # PRESENTATION INTERFACE
 # -------------------------------------------------------------------------
 def main():
-    st.markdown('<div class="main-title">🦷 Automated Diastema Quantification & Research Dashboard</div>', unsafe_allow_html=True)
-    st.markdown('<div class="sub-title">RGB Intraoral Dental Vision Prototype — Multi-Model Segmentation & Boundary-Aware Instance Fusion</div>', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="hero-banner">
+        <div class="hero-badge">Research Prototype • Not Clinically Validated</div>
+        <div class="main-title">🦷 Automated Diastema Quantification & Research Dashboard</div>
+        <div class="sub-title">RGB Intraoral Dental Vision Prototype — Multi-Model Segmentation &amp; Boundary-Aware Instance Fusion</div>
+    </div>
+    """, unsafe_allow_html=True)
 
     tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
         "🏛️ Overview",
@@ -329,6 +422,16 @@ def main():
     # TAB 1: OVERVIEW
     # -------------------------------------------------------------------------
     with tab1:
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.markdown('<div class="kpi-card"><div class="kpi-label">Fusion Val Dice</div><div class="kpi-value">0.7568</div><div class="kpi-sub">Boundary-Aware (Exp 8)</div></div>', unsafe_allow_html=True)
+        with k2:
+            st.markdown('<div class="kpi-card"><div class="kpi-label">Tooth Separation</div><div class="kpi-value">75% / 100%</div><div class="kpi-sub">3/4 Fusion • 4/4 M2F</div></div>', unsafe_allow_html=True)
+        with k3:
+            st.markdown('<div class="kpi-card"><div class="kpi-label">D_adaptive MAE</div><div class="kpi-value">19.55 px</div><div class="kpi-sub">Verified Val Subset</div></div>', unsafe_allow_html=True)
+        with k4:
+            st.markdown('<div class="kpi-card"><div class="kpi-label">Protected Clinical</div><div class="kpi-value">4 / 4</div><div class="kpi-sub">Separated in Exp 9</div></div>', unsafe_allow_html=True)
+
         st.markdown('<div class="section-title">Project Overview & Architecture</div>', unsafe_allow_html=True)
         col_ov1, col_ov2 = st.columns([3, 2])
         with col_ov1:
@@ -402,21 +505,21 @@ def main():
             "Latency (CPU)": ["305 ms", "368 ms", "139 ms", "118 ms", "1001 ms", "1001 ms"],
             "Teeth Separated": ["0 / 4", "4 / 4", "0 / 4", "0 / 4", "3 / 4", "4 / 4"]
         }
-        st.dataframe(pd.DataFrame(seg_data), use_container_width=True)
+        st.dataframe(pd.DataFrame(seg_data), width="stretch", hide_index=True)
 
         st.markdown("### 2. Bounding-Box Detection Models")
         st.write("Evaluating tooth bounding box localization metrics.")
         det_data = {
             "Model": ["YOLO11n (Baseline)", "YOLO11n (Dataset v2)", "RT-DETR-L (Dataset v2)", "YOLO11n (Frozen)"],
             "Training Set": ["v1: 2 positive / 38 bg [Exp 5]", "v2: 38 positive / 18 bg", "v2: 38 positive / 18 bg", "Protected Clinical [Exp 9]"],
-            "Precision": [0.0002, 0.0067, 0.0000, "N/A"],
-            "Recall": [0.3333, 0.7143, 0.0000, "N/A"],
-            "mAP50": [0.0002, 0.0101, 0.0000, "N/A"],
-            "mAP50-95": [0.0000, 0.0029, 0.0000, "N/A"],
+            "Precision": ["0.0002", "0.0067", "0.0000", "N/A"],
+            "Recall": ["0.3333", "0.7143", "0.0000", "N/A"],
+            "mAP50": ["0.0002", "0.0101", "0.0000", "N/A"],
+            "mAP50-95": ["0.0000", "0.0029", "0.0000", "N/A"],
             "Latency (CPU)": ["756 ms", "5.98 ms", "57.84 ms", "~200 ms"],
             "Incisors Localised": ["0.0%", "71.4%", "0.0%", "0 / 4 cases"]
         }
-        st.dataframe(pd.DataFrame(det_data), use_container_width=True)
+        st.dataframe(pd.DataFrame(det_data), width="stretch", hide_index=True)
         st.caption("Note: RT-DETR-L collapsed (0.00) due to severe parameter-capacity mismatch under data scarcity (32.8M params on 42 training samples).")
 
     # -------------------------------------------------------------------------
@@ -551,73 +654,71 @@ def main():
                 st.info("Please make sure checkpoints exist in `models/checkpoints/` as specified in the README.")
                 return
 
-        # Interactive controls sidebar/columns
+        # Interactive controls in bordered cards
         col_c1, col_c2 = st.columns([1, 1])
         with col_c1:
-            st.markdown("#### Input Source Selection")
-            img_source = st.radio("Choose Input Image Source:", ["Select from Demo Images", "Upload Custom Image"])
+            with st.container(border=True):
+                st.markdown("#### Input Source Selection")
+                img_source = st.radio("Choose Input Image Source:", ["Select from Demo Images", "Upload Custom Image"])
 
-            selected_img_path = None
-            if img_source == "Select from Demo Images":
-                # Create options list
-                demo_options = {}
-                # User images
-                for f in sorted(USER_DIR.glob("*.jpg")):
-                    demo_options[f"[User Collected] {f.name}"] = f
-                # Benchmarking images
-                for f in sorted(BENCHMARK_DIR.glob("*.jpg")):
-                    demo_options[f"[Benchmarking Val] {f.name}"] = f
-                # Clinical cases
-                for f in sorted(CLINICAL_DIR.glob("case_*.jpg")):
-                    demo_options[f"[Protected Clinical] {f.name}"] = f
+                selected_img_path = None
+                if img_source == "Select from Demo Images":
+                    demo_options = {}
+                    for f in sorted(USER_DIR.glob("*.jpg")):
+                        demo_options[f"[User Collected] {f.name}"] = f
+                    for f in sorted(BENCHMARK_DIR.glob("*.jpg")):
+                        demo_options[f"[Benchmarking Val] {f.name}"] = f
+                    for f in sorted(CLINICAL_DIR.glob("case_*.jpg")):
+                        demo_options[f"[Protected Clinical] {f.name}"] = f
 
-                selected_opt = st.selectbox("Select Image:", list(demo_options.keys()))
-                selected_img_path = demo_options[selected_opt]
-            else:
-                uploaded_file = st.file_uploader("Upload an intraoral image (JPG/PNG)", type=["jpg", "jpeg", "png"])
-                if uploaded_file is not None:
-                    # Save temporarily
-                    temp_dir = PROJECT_ROOT / "data" / "raw" / "temp"
-                    temp_dir.mkdir(parents=True, exist_ok=True)
-                    selected_img_path = temp_dir / uploaded_file.name
-                    with open(selected_img_path, "wb") as f:
-                        f.write(uploaded_file.getbuffer())
+                    selected_opt = st.selectbox("Select Image:", list(demo_options.keys()))
+                    selected_img_path = demo_options[selected_opt]
+                else:
+                    uploaded_file = st.file_uploader("Upload an intraoral image (JPG/PNG)", type=["jpg", "jpeg", "png"])
+                    if uploaded_file is not None:
+                        temp_dir = PROJECT_ROOT / "data" / "raw" / "temp"
+                        temp_dir.mkdir(parents=True, exist_ok=True)
+                        selected_img_path = temp_dir / uploaded_file.name
+                        with open(selected_img_path, "wb") as f:
+                            f.write(uploaded_file.getbuffer())
 
-            # Interactive Buttons
-            c_btn1, c_btn2 = st.columns(2)
-            with c_btn1:
-                run_btn = st.button("🚀 RUN ANALYSIS", type="primary")
-            with c_btn2:
-                reset_btn = st.button("🔄 Reset View")
+                c_btn1, c_btn2 = st.columns(2)
+                with c_btn1:
+                    run_btn = st.button("🚀 RUN ANALYSIS", type="primary", width="stretch")
+                with c_btn2:
+                    reset_btn = st.button("🔄 Reset View", width="stretch")
+
+                if reset_btn:
+                    st.rerun()
 
         with col_c2:
-            st.markdown("#### Physical Calibration & Severity Settings")
-            calib_mode = st.radio("Calibration Mode:", ["Pixel-space (No physical calibration)", "Reference-object Calibration"])
+            with st.container(border=True):
+                st.markdown("#### Physical Calibration & Severity Settings")
+                calib_mode = st.radio("Calibration Mode:", ["Pixel-space (No physical calibration)", "Reference-object Calibration"])
 
-            mm_per_px = None
-            if calib_mode == "Reference-object Calibration":
-                c_cal1, c_cal2 = st.columns(2)
-                with c_cal1:
-                    known_mm = st.number_input("Known Ref Length (mm)", value=8.5, min_value=0.1, step=0.1)
-                with c_cal2:
-                    meas_px = st.number_input("Measured Ref Length (pixels)", value=170.0, min_value=1.0, step=1.0)
-                mm_per_px = known_mm / meas_px
-                st.caption(f"Calculated scale factor: **{mm_per_px:.5f} mm/pixel**")
+                mm_per_px = None
+                if calib_mode == "Reference-object Calibration":
+                    c_cal1, c_cal2 = st.columns(2)
+                    with c_cal1:
+                        known_mm = st.number_input("Known Ref Length (mm)", value=8.5, min_value=0.1, step=0.1)
+                    with c_cal2:
+                        meas_px = st.number_input("Measured Ref Length (pixels)", value=170.0, min_value=1.0, step=1.0)
+                    mm_per_px = known_mm / meas_px
+                    st.caption(f"Calculated scale factor: **{mm_per_px:.5f} mm/pixel**")
 
-            # Configurable thresholds
-            st.write("**Severity Thresholds (mm):**")
-            c_th1, c_th2, c_th3 = st.columns(3)
-            with c_th1:
-                th_mild = st.number_input("Mild Gap (mm)", value=1.0, step=0.1)
-            with c_th2:
-                th_mod = st.number_input("Mod Gap (mm)", value=2.0, step=0.1)
-            with c_th3:
-                th_sev = st.number_input("Severe Gap (mm)", value=3.0, step=0.1)
-            yolo_conf = st.slider(
-                "YOLO11 Confidence Threshold",
-                min_value=0.01, max_value=0.90, value=0.25, step=0.01,
-                help="If no YOLO11 box clears this threshold, the pipeline falls back to the whole image."
-            )
+                st.write("**Severity Thresholds (mm):**")
+                c_th1, c_th2, c_th3 = st.columns(3)
+                with c_th1:
+                    th_mild = st.number_input("Mild Gap (mm)", value=1.0, step=0.1)
+                with c_th2:
+                    th_mod = st.number_input("Mod Gap (mm)", value=2.0, step=0.1)
+                with c_th3:
+                    th_sev = st.number_input("Severe Gap (mm)", value=3.0, step=0.1)
+                yolo_conf = st.slider(
+                    "YOLO11 Confidence Threshold",
+                    min_value=0.01, max_value=0.90, value=0.25, step=0.01,
+                    help="If no YOLO11 box clears this threshold, the pipeline falls back to the whole image."
+                )
 
         # Run pipeline
         if run_btn and selected_img_path is not None:
@@ -734,7 +835,7 @@ def main():
                     },
                     calibration_res=calibration_res
                 )
-                st.image(cv2.cvtColor(annotated_img, cv2.COLOR_BGR2RGB), caption="Proposed Boundary-Aware Instance Fusion + Adaptive Gap Measurement", use_container_width=True)
+                st.image(cv2.cvtColor(annotated_img, cv2.COLOR_BGR2RGB), caption="Proposed Boundary-Aware Instance Fusion + Adaptive Gap Measurement", width="stretch")
 
             with col_v2:
                 st.markdown("### Diastema Gap Assessment Card")
@@ -761,20 +862,18 @@ def main():
 
                 st.markdown(f"""
                 <div class="card">
-                    <div style="font-weight:700; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem; margin-bottom: 0.8rem; text-align:center; color:#0f172a;">
-                        DIASTEMA GAP ASSESSMENT
-                    </div>
+                    <div class="card-header">DIASTEMA GAP ASSESSMENT</div>
                     <table style="width:100%; border-collapse:collapse;">
                         <tr>
-                            <td style="padding:4px 0; font-weight:600; color:#334155;">Left Tooth:</td>
+                            <td class="card-row-label">Left Tooth:</td>
                             <td style="text-align:right;"><span class="status-badge badge-success">Detected</span></td>
                         </tr>
                         <tr>
-                            <td style="padding:4px 0; font-weight:600; color:#334155;">Right Tooth:</td>
+                            <td class="card-row-label">Right Tooth:</td>
                             <td style="text-align:right;"><span class="status-badge badge-success">Detected</span></td>
                         </tr>
                         <tr>
-                            <td style="padding:4px 0; font-weight:600; color:#334155;">Tooth Separation:</td>
+                            <td class="card-row-label">Tooth Separation:</td>
                             <td style="text-align:right;">
                                 <span class="status-badge {'badge-success' if separated else 'badge-warning'}">
                                     {'Successful' if separated else 'Fallback (Bisection)'}
@@ -782,16 +881,16 @@ def main():
                             </td>
                         </tr>
                     </table>
-                    <hr style="margin: 0.8rem 0; border: 0; border-top: 1px solid #e2e8f0;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <span style="font-weight:700; color:#0f172a;">Primary Gap (D_adaptive):</span>
+                    <hr style="margin: 0.85rem 0; border: 0; border-top: 1px solid rgba(148, 163, 184, 0.25);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                        <span class="card-row-label">Primary Gap (D_adaptive):</span>
                         <span class="metric-val">{f"{measurements['d_adaptive'] * mm_per_px:.2f} mm" if mm_per_px else f"{measurements['d_adaptive']:.1f} px"}</span>
                     </div>
-                    <div style="text-align:right; font-size:0.85rem; color:#64748b; margin-top:-0.3rem; margin-bottom:0.5rem;">
-                        (Raw pixel value: {measurements['d_adaptive']:.1f} px)
+                    <div style="text-align:right; font-size:0.84rem; opacity:0.72; margin-top:-0.25rem; margin-bottom:0.6rem;">
+                        Raw pixel distance: {measurements['d_adaptive']:.1f} px
                     </div>
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span style="font-weight:700; color:#334155;">Prototype Severity:</span>
+                        <span class="card-row-label">Prototype Severity:</span>
                         <span class="status-badge {badge_cls}">{severity_str}</span>
                     </div>
                 </div>
@@ -815,9 +914,9 @@ def main():
             # Row 1: Original, Preprocessed, YOLO11, U-Net++
             c_g1, c_g2, c_g3, c_g4 = st.columns(4)
             with c_g1:
-                st.image(cv2.cvtColor(cv2.resize(img_bgr, (256, 256)), cv2.COLOR_BGR2RGB), caption="1. Original Image", use_container_width=True)
+                st.image(cv2.cvtColor(cv2.resize(img_bgr, (256, 256)), cv2.COLOR_BGR2RGB), caption="1. Original Image", width="stretch")
             with c_g2:
-                st.image(cv2.cvtColor(prep_img, cv2.COLOR_BGR2RGB), caption="2. Preprocessed Image", use_container_width=True)
+                st.image(cv2.cvtColor(prep_img, cv2.COLOR_BGR2RGB), caption="2. Preprocessed Image", width="stretch")
             with c_g3:
                 # YOLO Vis
                 yolo_vis = prep_img.copy()
@@ -831,21 +930,21 @@ def main():
                         cx2 = min(256, int(box[2] - crop_meta["cx1"]) * sx)
                         cy2 = min(256, int(box[3] - crop_meta["cy1"]) * sy)
                         cv2.rectangle(yolo_vis, (int(cx1), int(cy1)), (int(cx2), int(cy2)), (0, 255, 0), 2)
-                st.image(cv2.cvtColor(yolo_vis, cv2.COLOR_BGR2RGB), caption="3. YOLO11 BBox ROI", use_container_width=True)
+                st.image(cv2.cvtColor(yolo_vis, cv2.COLOR_BGR2RGB), caption="3. YOLO11 BBox ROI", width="stretch")
             with c_g4:
-                st.image(unet_mask, caption="4. U-Net++ Mask", use_container_width=True)
+                st.image(unet_mask, caption="4. U-Net++ Mask", width="stretch")
 
             # Row 2: SegFormer, Mask2Former, Boundary-Aware Fusion, Final measurement
             c_g5, c_g6, c_g7, c_g8 = st.columns(4)
             with c_g5:
-                st.image(sf_mask, caption="5. SegFormer Mask", use_container_width=True)
+                st.image(sf_mask, caption="5. SegFormer Mask", width="stretch")
             with c_g6:
                 m2f_vis = prep_img.copy()
                 c4a, _ = cv2.findContours(m2f_inst1, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
                 c4b, _ = cv2.findContours(m2f_inst2, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
                 cv2.drawContours(m2f_vis, c4a, -1, (0, 255, 255), 2)
                 cv2.drawContours(m2f_vis, c4b, -1, (255, 0, 255), 2)
-                st.image(cv2.cvtColor(m2f_vis, cv2.COLOR_BGR2RGB), caption="6. Mask2Former Instances", use_container_width=True)
+                st.image(cv2.cvtColor(m2f_vis, cv2.COLOR_BGR2RGB), caption="6. Mask2Former Instances", width="stretch")
             with c_g7:
                 # Fused overlay
                 fused_vis = prep_img.copy()
@@ -853,10 +952,10 @@ def main():
                 overlay[fused_L > 0] = [0, 230, 80]     # Left = Green
                 overlay[fused_R > 0] = [255, 140, 0]    # Right = Orange
                 cv2.addWeighted(overlay, 0.45, fused_vis, 0.55, 0, fused_vis)
-                st.image(cv2.cvtColor(fused_vis, cv2.COLOR_BGR2RGB), caption="7. Boundary-Aware Fusion", use_container_width=True)
+                st.image(cv2.cvtColor(fused_vis, cv2.COLOR_BGR2RGB), caption="7. Boundary-Aware Fusion", width="stretch")
             with c_g8:
                 # Zoomed gap measurement viz
-                st.image(cv2.cvtColor(annotated_img, cv2.COLOR_BGR2RGB), caption="8. Final Gap Measurement", use_container_width=True)
+                st.image(cv2.cvtColor(annotated_img, cv2.COLOR_BGR2RGB), caption="8. Final Gap Measurement", width="stretch")
 
 
 if __name__ == "__main__":
