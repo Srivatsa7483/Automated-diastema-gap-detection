@@ -126,8 +126,8 @@ def load_all_models_cached():
 # -------------------------------------------------------------------------
 # INFERENCE PIPELINE FUNCTIONS
 # -------------------------------------------------------------------------
-def run_yolo(yolo, img_bgr):
-    results = yolo(img_bgr, verbose=False)
+def run_yolo(yolo, img_bgr, conf=0.25):
+    results = yolo(img_bgr, conf=conf, verbose=False)
     H, W = img_bgr.shape[:2]
     boxes_xyxy = []
     confs = []
@@ -137,19 +137,28 @@ def run_yolo(yolo, img_bgr):
         b = results[0].boxes
         for i in range(len(b)):
             xyxy = b.xyxy[i].cpu().numpy().tolist()
-            conf = float(b.conf[i].cpu().numpy())
-            cls  = int(b.cls[i].cpu().numpy())
+            c = float(b.conf[i].cpu().numpy())
+            cls = int(b.cls[i].cpu().numpy())
             boxes_xyxy.append(xyxy)
-            confs.append(conf)
+            confs.append(c)
             classes.append(cls)
 
     if boxes_xyxy:
         best_idx = int(np.argmax(confs))
         best_box = boxes_xyxy[best_idx]
+        best_conf = confs[best_idx]
         status = "detected"
+        max_raw_conf = best_conf
     else:
         best_box = [0.0, 0.0, float(W), float(H)]
+        best_conf = None
         status = "fallback_whole_image"
+        raw_res = yolo(img_bgr, conf=0.01, verbose=False)
+        max_raw_conf = (
+            float(raw_res[0].boxes.conf.max().cpu().numpy())
+            if len(raw_res) > 0 and raw_res[0].boxes is not None and len(raw_res[0].boxes) > 0
+            else 0.0
+        )
 
     return {
         "status": status,
@@ -158,7 +167,9 @@ def run_yolo(yolo, img_bgr):
         "all_confs": confs,
         "all_classes": classes,
         "best_box_xyxy": best_box,
-        "best_conf": confs[np.argmax(confs)] if confs else None,
+        "best_conf": best_conf,
+        "max_raw_conf": max_raw_conf,
+        "conf_threshold": conf,
     }
 
 
@@ -373,6 +384,158 @@ def main():
         """)
 
     # -------------------------------------------------------------------------
+    # TAB 3: MODEL COMPARISON
+    # -------------------------------------------------------------------------
+    with tab3:
+        st.markdown('<div class="section-title">Model Benchmarking Performance</div>', unsafe_allow_html=True)
+        st.write("Below are the quantitative results of the models evaluated on the manually verified validation set (benchmarking_012–015).")
+
+        st.markdown("### 1. Segmentation Models")
+        st.write("Evaluating pixel-level alignment (Dice, IoU, Precision, Recall) and downstream separation success.")
+        seg_data = {
+            "Model": ["U-Net++ (ResNet-18)", "U-Net++ (ResNet-18)", "SegFormer-b0", "SegFormer-b0", "Mask2Former (Swin-T)", "Mask2Former (Swin-T)"],
+            "Dataset Configuration": ["Base [Exp 1]", "Augmented [Exp 8]", "Base [Exp 2]", "Augmented [Exp 8]", "Base [Exp 3]", "Augmented [Exp 8]"],
+            "Dice": [0.7553, 0.7535, 0.7412, 0.7371, 0.3563, 0.7669],
+            "IoU": [0.6081, 0.6050, 0.5919, 0.5890, 0.2487, 0.6293],
+            "Precision": [0.6395, 0.6715, 0.6385, 0.6382, 0.5551, 0.7579],
+            "Recall": [0.9278, 0.8681, 0.8954, 0.8874, 0.2709, 0.7991],
+            "Latency (CPU)": ["305 ms", "368 ms", "139 ms", "118 ms", "1001 ms", "1001 ms"],
+            "Teeth Separated": ["0 / 4", "4 / 4", "0 / 4", "0 / 4", "3 / 4", "4 / 4"]
+        }
+        st.dataframe(pd.DataFrame(seg_data), use_container_width=True)
+
+        st.markdown("### 2. Bounding-Box Detection Models")
+        st.write("Evaluating tooth bounding box localization metrics.")
+        det_data = {
+            "Model": ["YOLO11n (Baseline)", "YOLO11n (Dataset v2)", "RT-DETR-L (Dataset v2)", "YOLO11n (Frozen)"],
+            "Training Set": ["v1: 2 positive / 38 bg [Exp 5]", "v2: 38 positive / 18 bg", "v2: 38 positive / 18 bg", "Protected Clinical [Exp 9]"],
+            "Precision": [0.0002, 0.0067, 0.0000, "N/A"],
+            "Recall": [0.3333, 0.7143, 0.0000, "N/A"],
+            "mAP50": [0.0002, 0.0101, 0.0000, "N/A"],
+            "mAP50-95": [0.0000, 0.0029, 0.0000, "N/A"],
+            "Latency (CPU)": ["756 ms", "5.98 ms", "57.84 ms", "~200 ms"],
+            "Incisors Localised": ["0.0%", "71.4%", "0.0%", "0 / 4 cases"]
+        }
+        st.dataframe(pd.DataFrame(det_data), use_container_width=True)
+        st.caption("Note: RT-DETR-L collapsed (0.00) due to severe parameter-capacity mismatch under data scarcity (32.8M params on 42 training samples).")
+
+    # -------------------------------------------------------------------------
+    # TAB 4: FUSION ANALYSIS
+    # -------------------------------------------------------------------------
+    with tab4:
+        st.markdown('<div class="section-title">Multi-Model Fusion Strategy Analysis</div>', unsafe_allow_html=True)
+        st.write("Comparing the performance of different model ensembles on the manually verified validation cases.")
+
+        col_fu1, col_fu2 = st.columns([1.5, 1])
+        with col_fu1:
+            st.markdown("### Fusion Strategies Comparison Table")
+            fusion_table = [
+                {"Strategy": "U-Net++ alone (Augmented)", "Dice": 0.7535, "IoU": 0.6050, "Teeth Separated": "4 / 4", "MAE (D_adaptive)": "10.35 px"},
+                {"Strategy": "SegFormer alone (Augmented)", "Dice": 0.7371, "IoU": 0.5890, "Teeth Separated": "0 / 4", "MAE (D_adaptive)": "18.93 px"},
+                {"Strategy": "Mask2Former alone (Augmented)", "Dice": 0.7669, "IoU": 0.6293, "Teeth Separated": "4 / 4", "MAE (D_adaptive)": "12.82 px"},
+                {"Strategy": "Equal-weight fusion", "Dice": 0.7992, "IoU": 0.6679, "Teeth Separated": "3 / 4", "MAE (D_adaptive)": "20.96 px"},
+                {"Strategy": "Confidence-weighted fusion", "Dice": 0.7789, "IoU": 0.6418, "Teeth Separated": "0 / 4", "MAE (D_adaptive)": "20.77 px"},
+                {"Strategy": "⭐ Boundary-Aware Instance Fusion", "Dice": 0.7568, "IoU": 0.6123, "Teeth Separated": "3 / 4", "MAE (D_adaptive)": "19.55 px"}
+            ]
+            st.table(fusion_table)
+        
+        with col_fu2:
+            st.markdown("### Complementary Behaviours and Rationale")
+            st.write("""
+            - **Boundary Blending in Semantic Models:** U-Net++ and SegFormer have excellent spatial coverage but tend to blend adjacent boundaries because they classify pixels individually without reasoning about instances. This bridges the interdental gap, yielding 0/4 separation.
+            - **Soft Borders in Instance Models:** Mask2Former resolves individual tooth instances explicitly through object query mechanisms (achieving successful separation) but produces softer, less-precise boundaries.
+            - **Probability Averaging Limitation:** Simply averaging probabilities (Confidence-weighted) bridges the gap because the high-probability predictions of semantic models overwhelm the separation signal.
+            - **Boundary-Aware Solution:** The proposed Boundary-Aware Instance Fusion uses Mask2Former as a **separation anchor** to propagate high-resolution semantic predictions without bridging the gap.
+            """)
+
+    # -------------------------------------------------------------------------
+    # TAB 5: GAP MEASUREMENT
+    # -------------------------------------------------------------------------
+    with tab5:
+        st.markdown('<div class="section-title">Geometric Gap Measurement Engine</div>', unsafe_allow_html=True)
+        st.write("Detailed breakdown of the five geometric distance formulation strategies implemented in the quantification engine.")
+
+        meas_methods = [
+            {"Algorithm": "1. Bounding-Box Gap (D_box)", "Formula": "max(0, x1_Right - x2_Left)", "Primary Advantage": "Extremely fast, simple", "Limitations": "Vulnerable to tooth tilt, rotation, and vertical overlap (often yields 0 px)"},
+            {"Algorithm": "2. Minimum Distance (D_min)", "Formula": "min ||p_L - p_R||₂", "Primary Advantage": "Accurate for contact-point diastemas", "Limitations": "Highly sensitive to boundary pixel noise and outline spikes"},
+            {"Algorithm": "3. Perpendicular Distance (D_perp)", "Formula": "Distance along interproximal normal", "Primary Advantage": "Orthodontically sound midline gap width", "Limitations": "Requires smooth, noise-free local tangent estimations"},
+            {"Algorithm": "4. Robust Median (D_median)", "Formula": "median of multi-row gaps with IQR outlier rejection", "Primary Advantage": "Resilient to localized contour spikes & noise", "Limitations": "Underestimates micro-local point variations"},
+            {"Algorithm": "5. Proposed Adaptive (D_adaptive)", "Formula": "Weighted combination of D_min, D_perp, D_median", "Primary Advantage": "Adapts to rotated, tipped, or irregularly shaped teeth", "Limitations": "Higher computational complexity"}
+        ]
+        st.table(meas_methods)
+
+        st.markdown("### Visual Demonstration of Distance Calculations")
+        # Visual diagram
+        st.markdown("""
+        ```
+        Left Tooth Mask [fused_L]              Right Tooth Mask [fused_R]
+              x_max_L                               x_min_R
+                 |                                     |
+                 |----------> D_box (horizontal) ------|
+                 |                                     |
+                 |                                     |
+              (p_L) <====== D_min (Euclidean) ========> (p_R)
+                 |                                     |
+                 |------ D_perp (perpendicular) ------>|
+                 |                                     |
+        ```
+        """)
+
+    # -------------------------------------------------------------------------
+    # TAB 6: FINAL EVALUATION (EXPERIMENT 9 SUMMARY)
+    # -------------------------------------------------------------------------
+    with tab6:
+        st.markdown('<div class="section-title">Frozen Protected Clinical Evaluation (Experiment 9)</div>', unsafe_allow_html=True)
+        st.info("⚠️ **Protected Test Isolation:** These 4 clinical cases were strictly isolated from development and were never used in training, validation, or selection. The pipeline was frozen prior to evaluation.")
+
+        col_e1, col_e2 = st.columns([1.5, 1])
+        with col_e1:
+            st.markdown("### Consolidated Protected Test Results Table")
+            eval_table = [
+                {"Case ID": "case_01_3mm", "GT (mm)": 3.0, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "41.77 px", "Predicted mm": "N/A*"},
+                {"Case ID": "case_02_1mm", "GT (mm)": 1.0, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "0.85 px", "Predicted mm": "N/A*"},
+                {"Case ID": "case_03_2mm", "GT (mm)": 2.0, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "13.98 px", "Predicted mm": "N/A*"},
+                {"Case ID": "case_04_2_5mm", "GT (mm)": 2.5, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "2.40 px", "Predicted mm": "N/A*"}
+            ]
+            st.table(eval_table)
+            st.caption("*N/A: No independent physical pixel-to-mm calibration was available. mm errors are omitted to avoid scientific fraud.")
+
+        with col_e2:
+            st.markdown("### Critical Evaluation & Observed Limitations")
+            st.write("""
+            - **YOLO11 Domain Shift Failure:** YOLO11 detected 0 bounding boxes on all 4 clinical cases due to domain shift (zoom, focal length, lighting) from the benchmarking training images. The whole-image fallback was activated.
+            - **Segmentation Robustness:** Despite the YOLO11 crop failure, the segmentation, fusion, and connected-component separation succeeded on all 4 cases.
+            - **Pixel Measurement Inconsistency:** The predicted D_adaptive gaps (0.85 px to 41.77 px) are inconsistent with the ground-truth mm rankings (3.0, 1.0, 2.0, 2.5 mm). This is a direct consequence of the YOLO crop failure, which forced the models to process differently-composed full images rather than cropped incisor views.
+            - **Calibration Constraint:** Camera DPI metadata represents nominal file resolution, not physical imaging scale. Ground truth millimetre error cannot be computed.
+            """)
+
+    # -------------------------------------------------------------------------
+    # TAB 7: RESEARCH & LIMITATIONS
+    # -------------------------------------------------------------------------
+    with tab7:
+        st.markdown('<div class="section-title">Core Research Limitations</div>', unsafe_allow_html=True)
+        st.markdown("""
+        The final frozen evaluation highlighted several core research challenges that must be addressed before clinical feasibility can be considered:
+        
+        1. **YOLO11 Generalization (Domain Shift):** A lightweight detector trained on only 38 positive benchmarking images cannot generalize to diverse clinical setups. Future work must retrain YOLO11 on clinical photograph splits.
+        2. **Calibration Absence:** Physical mm measurement requires a physical reference (such as a diagnostic probe, calibration sticker, or ruler) placed within the photographic frame. DPI metadata is nominal and invalid for scaling.
+        3. **Annotation Quality (Pseudo-Label Dependency):** Pretraining segmenters on auto-generated GrabCut pseudo-labels introduces boundary noise, which limits the contour precision of the models.
+        4. **Sample Size Constraints:** Evaluating on N=4 validation cases and N=4 protected cases is statistically underpowered. It describes prototype behavior rather than generalized diagnostic accuracy.
+        """)
+
+        st.markdown('<div class="section-title">Research Contributions</div>', unsafe_allow_html=True)
+        st.write("""
+        - **Complementary Multi-Model Integration:** Proving that CNN boundary sharpness, Transformer global context, and instance object queries can be fused.
+        - **Controlled Augmentation Ablation:** Quantifying the effect of small-data (N=6) domain alignment on transformer instance decoders.
+        - **Task-Aligned Evaluation Framework:** Demonstrating why segmentation overlap (Dice) is insufficient for orthodontic measurement, and establishing tooth separation and gap MAE as joint evaluation criteria.
+        """)
+
+        st.markdown("""
+        ---
+        *This dashboard is a **research prototype** for presentation purposes only. It is not a medical device.*
+        """)
+
+    # -------------------------------------------------------------------------
     # TAB 2: LIVE ANALYSIS (MAIN DEMO)
     # -------------------------------------------------------------------------
     with tab2:
@@ -450,6 +613,11 @@ def main():
                 th_mod = st.number_input("Mod Gap (mm)", value=2.0, step=0.1)
             with c_th3:
                 th_sev = st.number_input("Severe Gap (mm)", value=3.0, step=0.1)
+            yolo_conf = st.slider(
+                "YOLO11 Confidence Threshold",
+                min_value=0.01, max_value=0.90, value=0.25, step=0.01,
+                help="If no YOLO11 box clears this threshold, the pipeline falls back to the whole image."
+            )
 
         # Run pipeline
         if run_btn and selected_img_path is not None:
@@ -468,13 +636,20 @@ def main():
             # 2. Run YOLO11 Region Proposal
             status_text.text("Stage 1/6: YOLO11 region proposal...")
             progress_bar.progress(15)
-            yolo_res = run_yolo(yolo, img_bgr)
+            yolo_res = run_yolo(yolo, img_bgr, conf=yolo_conf)
             
             yolo_status_box = st.empty()
             if yolo_res["status"] == "fallback_whole_image":
-                yolo_status_box.warning("⚠️ **YOLO11 region proposal unavailable.** Fallback to whole-image ROI activated.")
+                yolo_status_box.warning(
+                    f"⚠️ **No YOLO11 box cleared confidence `{yolo_conf:.2f}`** "
+                    f"(highest score: `{yolo_res['max_raw_conf']:.3f}`). "
+                    "Fallback to whole-image ROI activated."
+                )
             else:
-                yolo_status_box.success(f"✅ YOLO11 proposed incisor ROI (confidence: {yolo_res['best_conf']:.2f})")
+                yolo_status_box.success(
+                    f"✅ YOLO11 detected {yolo_res['num_detections']} box(es) — "
+                    f"top confidence: `{yolo_res['best_conf']:.2f}`"
+                )
 
             # Crop
             roi_bgr, crop_meta = crop_roi(img_bgr, yolo_res["best_box_xyxy"], pad_frac=0.05)
@@ -682,158 +857,6 @@ def main():
             with c_g8:
                 # Zoomed gap measurement viz
                 st.image(cv2.cvtColor(annotated_img, cv2.COLOR_BGR2RGB), caption="8. Final Gap Measurement", use_container_width=True)
-
-    # -------------------------------------------------------------------------
-    # TAB 3: MODEL COMPARISON
-    # -------------------------------------------------------------------------
-    with tab3:
-        st.markdown('<div class="section-title">Model Benchmarking Performance</div>', unsafe_allow_html=True)
-        st.write("Below are the quantitative results of the models evaluated on the manually verified validation set (benchmarking_012–015).")
-
-        st.markdown("### 1. Segmentation Models")
-        st.write("Evaluating pixel-level alignment (Dice, IoU, Precision, Recall) and downstream separation success.")
-        seg_data = {
-            "Model": ["U-Net++ (ResNet-18)", "U-Net++ (ResNet-18)", "SegFormer-b0", "SegFormer-b0", "Mask2Former (Swin-T)", "Mask2Former (Swin-T)"],
-            "Dataset Configuration": ["Base [Exp 1]", "Augmented [Exp 8]", "Base [Exp 2]", "Augmented [Exp 8]", "Base [Exp 3]", "Augmented [Exp 8]"],
-            "Dice": [0.7553, 0.7535, 0.7412, 0.7371, 0.3563, 0.7669],
-            "IoU": [0.6081, 0.6050, 0.5919, 0.5890, 0.2487, 0.6293],
-            "Precision": [0.6395, 0.6715, 0.6385, 0.6382, 0.5551, 0.7579],
-            "Recall": [0.9278, 0.8681, 0.8954, 0.8874, 0.2709, 0.7991],
-            "Latency (CPU)": ["305 ms", "368 ms", "139 ms", "118 ms", "1001 ms", "1001 ms"],
-            "Teeth Separated": ["0 / 4", "4 / 4", "0 / 4", "0 / 4", "3 / 4", "4 / 4"]
-        }
-        st.dataframe(pd.DataFrame(seg_data), use_container_width=True)
-
-        st.markdown("### 2. Bounding-Box Detection Models")
-        st.write("Evaluating tooth bounding box localization metrics.")
-        det_data = {
-            "Model": ["YOLO11n (Baseline)", "YOLO11n (Dataset v2)", "RT-DETR-L (Dataset v2)", "YOLO11n (Frozen)"],
-            "Training Set": ["v1: 2 positive / 38 bg [Exp 5]", "v2: 38 positive / 18 bg", "v2: 38 positive / 18 bg", "Protected Clinical [Exp 9]"],
-            "Precision": [0.0002, 0.0067, 0.0000, "N/A"],
-            "Recall": [0.3333, 0.7143, 0.0000, "N/A"],
-            "mAP50": [0.0002, 0.0101, 0.0000, "N/A"],
-            "mAP50-95": [0.0000, 0.0029, 0.0000, "N/A"],
-            "Latency (CPU)": ["756 ms", "5.98 ms", "57.84 ms", "~200 ms"],
-            "Incisors Localised": ["0.0%", "71.4%", "0.0%", "0 / 4 cases"]
-        }
-        st.dataframe(pd.DataFrame(det_data), use_container_width=True)
-        st.caption("Note: RT-DETR-L collapsed (0.00) due to severe parameter-capacity mismatch under data scarcity (32.8M params on 42 training samples).")
-
-    # -------------------------------------------------------------------------
-    # TAB 4: FUSION ANALYSIS
-    # -------------------------------------------------------------------------
-    with tab4:
-        st.markdown('<div class="section-title">Multi-Model Fusion Strategy Analysis</div>', unsafe_allow_html=True)
-        st.write("Comparing the performance of different model ensembles on the manually verified validation cases.")
-
-        col_fu1, col_fu2 = st.columns([1.5, 1])
-        with col_fu1:
-            st.markdown("### Fusion Strategies Comparison Table")
-            fusion_table = [
-                {"Strategy": "U-Net++ alone (Augmented)", "Dice": 0.7535, "IoU": 0.6050, "Teeth Separated": "4 / 4", "MAE (D_adaptive)": "10.35 px"},
-                {"Strategy": "SegFormer alone (Augmented)", "Dice": 0.7371, "IoU": 0.5890, "Teeth Separated": "0 / 4", "MAE (D_adaptive)": "18.93 px"},
-                {"Strategy": "Mask2Former alone (Augmented)", "Dice": 0.7669, "IoU": 0.6293, "Teeth Separated": "4 / 4", "MAE (D_adaptive)": "12.82 px"},
-                {"Strategy": "Equal-weight fusion", "Dice": 0.7992, "IoU": 0.6679, "Teeth Separated": "3 / 4", "MAE (D_adaptive)": "20.96 px"},
-                {"Strategy": "Confidence-weighted fusion", "Dice": 0.7789, "IoU": 0.6418, "Teeth Separated": "0 / 4", "MAE (D_adaptive)": "20.77 px"},
-                {"Strategy": "⭐ Boundary-Aware Instance Fusion", "Dice": 0.7568, "IoU": 0.6123, "Teeth Separated": "3 / 4", "MAE (D_adaptive)": "19.55 px"}
-            ]
-            st.table(fusion_table)
-        
-        with col_fu2:
-            st.markdown("### Complementary Behaviours and Rationale")
-            st.write("""
-            - **Boundary Blending in Semantic Models:** U-Net++ and SegFormer have excellent spatial coverage but tend to blend adjacent boundaries because they classify pixels individually without reasoning about instances. This bridges the interdental gap, yielding 0/4 separation.
-            - **Soft Borders in Instance Models:** Mask2Former resolves individual tooth instances explicitly through object query mechanisms (achieving successful separation) but produces softer, less-precise boundaries.
-            - **Probability Averaging Limitation:** Simply averaging probabilities (Confidence-weighted) bridges the gap because the high-probability predictions of semantic models overwhelm the separation signal.
-            - **Boundary-Aware Solution:** The proposed Boundary-Aware Instance Fusion uses Mask2Former as a **separation anchor** to propagate high-resolution semantic predictions without bridging the gap.
-            """)
-
-    # -------------------------------------------------------------------------
-    # TAB 5: GAP MEASUREMENT
-    # -------------------------------------------------------------------------
-    with tab5:
-        st.markdown('<div class="section-title">Geometric Gap Measurement Engine</div>', unsafe_allow_html=True)
-        st.write("Detailed breakdown of the five geometric distance formulation strategies implemented in the quantification engine.")
-
-        meas_methods = [
-            {"Algorithm": "1. Bounding-Box Gap (D_box)", "Formula": "max(0, x1_Right - x2_Left)", "Primary Advantage": "Extremely fast, simple", "Limitations": "Vulnerable to tooth tilt, rotation, and vertical overlap (often yields 0 px)"},
-            {"Algorithm": "2. Minimum Distance (D_min)", "Formula": "min ||p_L - p_R||₂", "Primary Advantage": "Accurate for contact-point diastemas", "Limitations": "Highly sensitive to boundary pixel noise and outline spikes"},
-            {"Algorithm": "3. Perpendicular Distance (D_perp)", "Formula": "Distance along interproximal normal", "Primary Advantage": "Orthodontically sound midline gap width", "Limitations": "Requires smooth, noise-free local tangent estimations"},
-            {"Algorithm": "4. Robust Median (D_median)", "Formula": "median of multi-row gaps with IQR outlier rejection", "Primary Advantage": "Resilient to localized contour spikes & noise", "Limitations": "Underestimates micro-local point variations"},
-            {"Algorithm": "5. Proposed Adaptive (D_adaptive)", "Formula": "Weighted combination of D_min, D_perp, D_median", "Primary Advantage": "Adapts to rotated, tipped, or irregularly shaped teeth", "Limitations": "Higher computational complexity"}
-        ]
-        st.table(meas_methods)
-
-        st.markdown("### Visual Demonstration of Distance Calculations")
-        # Visual diagram
-        st.markdown("""
-        ```
-        Left Tooth Mask [fused_L]              Right Tooth Mask [fused_R]
-              x_max_L                               x_min_R
-                 |                                     |
-                 |----------> D_box (horizontal) ------|
-                 |                                     |
-                 |                                     |
-              (p_L) <====== D_min (Euclidean) ========> (p_R)
-                 |                                     |
-                 |------ D_perp (perpendicular) ------>|
-                 |                                     |
-        ```
-        """)
-
-    # -------------------------------------------------------------------------
-    # TAB 6: FINAL EVALUATION (EXPERIMENT 9 SUMMARY)
-    # -------------------------------------------------------------------------
-    with tab6:
-        st.markdown('<div class="section-title">Frozen Protected Clinical Evaluation (Experiment 9)</div>', unsafe_allow_html=True)
-        st.info("⚠️ **Protected Test Isolation:** These 4 clinical cases were strictly isolated from development and were never used in training, validation, or selection. The pipeline was frozen prior to evaluation.")
-
-        col_e1, col_e2 = st.columns([1.5, 1])
-        with col_e1:
-            st.markdown("### Consolidated Protected Test Results Table")
-            eval_table = [
-                {"Case ID": "case_01_3mm", "GT (mm)": 3.0, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "41.77 px", "Predicted mm": "N/A*"},
-                {"Case ID": "case_02_1mm", "GT (mm)": 1.0, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "0.85 px", "Predicted mm": "N/A*"},
-                {"Case ID": "case_03_2mm", "GT (mm)": 2.0, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "13.98 px", "Predicted mm": "N/A*"},
-                {"Case ID": "case_04_2_5mm", "GT (mm)": 2.5, "YOLO Status": "FAILED (0 det / fallback)", "Separation": "Successful (natural)", "D_adaptive (px)": "2.40 px", "Predicted mm": "N/A*"}
-            ]
-            st.table(eval_table)
-            st.caption("*N/A: No independent physical pixel-to-mm calibration was available. mm errors are omitted to avoid scientific fraud.")
-
-        with col_e2:
-            st.markdown("### Critical Evaluation & Observed Limitations")
-            st.write("""
-            - **YOLO11 Domain Shift Failure:** YOLO11 detected 0 bounding boxes on all 4 clinical cases due to domain shift (zoom, focal length, lighting) from the benchmarking training images. The whole-image fallback was activated.
-            - **Segmentation Robustness:** Despite the YOLO11 crop failure, the segmentation, fusion, and connected-component separation succeeded on all 4 cases.
-            - **Pixel Measurement Inconsistency:** The predicted D_adaptive gaps (0.85 px to 41.77 px) are inconsistent with the ground-truth mm rankings (3.0, 1.0, 2.0, 2.5 mm). This is a direct consequence of the YOLO crop failure, which forced the models to process differently-composed full images rather than cropped incisor views.
-            - **Calibration Constraint:** Camera DPI metadata represents nominal file resolution, not physical imaging scale. Ground truth millimetre error cannot be computed.
-            """)
-
-    # -------------------------------------------------------------------------
-    # TAB 7: RESEARCH & LIMITATIONS
-    # -------------------------------------------------------------------------
-    with tab7:
-        st.markdown('<div class="section-title">Core Research Limitations</div>', unsafe_allow_html=True)
-        st.markdown("""
-        The final frozen evaluation highlighted several core research challenges that must be addressed before clinical feasibility can be considered:
-        
-        1. **YOLO11 Generalization (Domain Shift):** A lightweight detector trained on only 38 positive benchmarking images cannot generalize to diverse clinical setups. Future work must retrain YOLO11 on clinical photograph splits.
-        2. **Calibration Absence:** Physical mm measurement requires a physical reference (such as a diagnostic probe, calibration sticker, or ruler) placed within the photographic frame. DPI metadata is nominal and invalid for scaling.
-        3. **Annotation Quality (Pseudo-Label Dependency):** Pretraining segmenters on auto-generated GrabCut pseudo-labels introduces boundary noise, which limits the contour precision of the models.
-        4. **Sample Size Constraints:** Evaluating on N=4 validation cases and N=4 protected cases is statistically underpowered. It describes prototype behavior rather than generalized diagnostic accuracy.
-        """)
-
-        st.markdown('<div class="section-title">Research Contributions</div>', unsafe_allow_html=True)
-        st.write("""
-        - **Complementary Multi-Model Integration:** Proving that CNN boundary sharpness, Transformer global context, and instance object queries can be fused.
-        - **Controlled Augmentation Ablation:** Quantifying the effect of small-data (N=6) domain alignment on transformer instance decoders.
-        - **Task-Aligned Evaluation Framework:** Demonstrating why segmentation overlap (Dice) is insufficient for orthodontic measurement, and establishing tooth separation and gap MAE as joint evaluation criteria.
-        """)
-
-        st.markdown("""
-        ---
-        *This dashboard is a **research prototype** for presentation purposes only. It is not a medical device.*
-        """)
 
 
 if __name__ == "__main__":

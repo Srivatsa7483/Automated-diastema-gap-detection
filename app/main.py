@@ -13,7 +13,8 @@ PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from preprocessing import preprocess_intraoral_image, apply_safe_dental_augmentation
+from preprocessing.preprocess import preprocess_intraoral_image
+from preprocessing.augmentation import apply_safe_dental_augmentation
 from measurement import (
     compute_baseline_box_distance,
     compute_min_boundary_distance,
@@ -22,7 +23,7 @@ from measurement import (
     compute_adaptive_diastema_measurement
 )
 from calibration import PixelToMMCalibrator
-from visualization import draw_annotated_results
+from visualization.annotate_results import draw_annotated_results
 from annotation import SAM2AnnotationAssistant
 
 # Streamlit Page Config
@@ -226,8 +227,10 @@ def main():
             p_scale = st.number_input("Pixel-to-mm Calibration Scale (mm/px)", value=0.05, format="%.4f", key="p_scale")
 
         raw_dash_bgr = cv2.imread(str(dash_img_path))
+        dh_raw, dw_raw = raw_dash_bgr.shape[:2]
         processed_bgr, meta = preprocess_intraoral_image(
             raw_dash_bgr,
+            target_size=(dw_raw, dh_raw),
             apply_clahe=p_clahe,
             apply_denoise=p_denoise
         )
